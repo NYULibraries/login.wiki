@@ -11,8 +11,8 @@ Please make sure you have tests to accompany your code changes.
 A pull request with just a failing test is lovely.  
 A pull request with just code changes and no tests is whatever the opposite of lovely is.
 Tests are in [`spec`](/NYULibraries/login/blob/master/spec).
-For testing Ruby and Rails code, we use [rspec](https://www.relishapp.com/rspec/).
-For testing JavaScript and CoffeeScript, we use [teaspoon](/modeset/teaspoon).
+For testing Ruby and Rails code, we use [RSpec](https://www.relishapp.com/rspec/).
+For testing JavaScript and CoffeeScript, we use [Teaspoon](/modeset/teaspoon).
 For deterministic HTTP testing we use [VCR](/vcr/vcr).
 
 ## Environments
