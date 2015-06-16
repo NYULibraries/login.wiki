@@ -1,0 +1,360 @@
+Follow the steps below to migrate old applications using [AuthLogic](https://github.com/binarylogic/authlogic), and specifically [authpds-nyu](https://github.com/NYULibraries/authpds-nyu), to now use [OmniAuth](https://github.com/intridea/omniauth) with [Devise](https://github.com/plataformatec/devise) and the [NYU Login application](https://github.com/NYULibraries/login).
+
+## Remove Authlogic customization Authpds
+
+- [ ] Remove from Gemfile:
+
+```
+gem 'authpds-nyu', github: 'NYULibraries/authpds-nyu', tag: 'v2.0.1'
+```
+
+- [ ] Delete the `UserSession` model
+
+- [ ] Delete the `UserSessionsController` controller
+
+- [ ] Remove all references to UserSession in the code since Devise does not use this. Code changes may vary in each application. See section below for changes in testing.
+
+- [ ] Delete the following line from `controllers/application_controller.rb`:https://github.com/plataformatec/devise
+
+```
+include Authpds::Controllers::AuthpdsController
+```
+
+- [ ] If your helpers use the following line delete it as well:
+
+```
+include Authpds::Helpers::Institution::UrlHelper
+```
+
+- [ ] Remove `acts_as_authentic` from `User` model
+
+```
+acts_as_authentic do |c|
+  c.validations_scope = :username
+  c.validate_password_field = false
+  c.require_password_confirmation = false
+  c.disable_perishable_token_maintenance = true
+end
+```
+
+- [ ] Remove `serialize :user_attributes` from `User` model
+
+- [ ] Remove or change seeded user in `db/seeds.rb` if previously using `Authlogic`
+
+- [ ] Remove UserSession routes:
+
+```
+get 'login' => 'user_sessions#new', as: :login
+get 'logout' => 'user_sessions#destroy', as: :logout
+get 'validate' => 'user_sessions#validate', as: :validate
+
+# Probably should remove this in a future iteration
+resources :user_sessions
+```
+
+- [ ] `rails g migration RemoveAuthlogicFieldsFromUsers`:
+
+```
+class RemoveAuthlogicFieldsFromUsers < ActiveRecord::Migration
+  def up
+    remove_column :users, :mobile_phone
+    remove_column :users, :crypted_password
+    remove_column :users, :password_salt
+    remove_column :users, :session_id
+    remove_column :users, :persistence_token
+    remove_column :users,  :login_count
+    remove_column :users, :last_request_at
+    remove_column :users, :current_login_at
+    remove_column :users, :last_login_at
+    remove_column :users, :last_login_ip
+    remove_column :users, :current_login_ip
+  end
+
+  def down
+    add_column :users, :mobile_phone
+    add_column :users, :crypted_password
+    add_column :users, :password_salt
+    add_column :users, :session_id
+    add_column :users, :persistence_token
+    add_column :users,  :login_count
+    add_column :users, :last_request_at
+    add_column :users, :current_login_at
+    add_column :users, :last_login_at
+    add_column :users, :last_login_ip
+    add_column :users, :current_login_ip
+  end
+end
+```
+
+## Add Devise and OmniAuth
+
+- [ ] Add to Gemfile:
+
+```
+gem 'omniauth-nyulibraries', github: 'NYULibraries/omniauth-nyulibraries',  tag: 'v1.1.2'
+gem 'devise', '~> 3.4.1'
+```
+
+- [ ] Create `config/initializers/devise.rb` as follows:
+
+```
+Devise.setup do |config|
+  config.mailer_sender = 'no-reply@library.nyu.edu'
+  require 'devise/orm/active_record'
+  config.secret_key = ENV['SECRET_TOKEN']
+  config.strip_whitespace_keys = [ :email ]
+  config.skip_session_storage = [:http_auth]
+  config.stretches = Rails.env.test? ? 1 : 10
+  config.reconfirmable = true
+  config.password_length = 8..128
+  config.reset_password_within = 60.minutes
+  config.sign_out_via = :get
+  config.omniauth :nyulibraries, ENV['APP_ID'], ENV['APP_SECRET']
+end
+```
+
+- [ ] Add Devise to the `User` model:
+
+```
+devise :omniauthable, omniauth_providers: [:nyulibraries]
+```
+
+- [ ] Add the Devise routes:
+
+```
+devise_for :users, controllers: { omniauth_callbacks: 'users/omniauth_callbacks' }
+devise_scope :user do
+  get 'logout', to: 'devise/sessions#destroy', as: :logout
+  get 'login', to: redirect("#{Rails.application.config.relative_url_root}/users/auth/nyulibraries"), as: :login
+end
+```
+
+- [ ] Along with specs:
+
+```
+require 'rails_helper'
+describe 'routes for users' do
+  describe 'GET /users' do
+    let(:user) { create(:user) }
+    subject { get("/users/#{user.provider}/#{user.id}") }
+    it do
+      should route_to({
+        controller: 'users',
+        action: 'show',
+        provider: "#{user.provider}",
+        id: "#{user.id}"
+      })
+    end
+  end
+
+  describe 'GET /users/auth/nyulibraries' do
+    subject { get('/users/auth/nyulibraries') }
+    it do
+      should route_to({
+        controller: 'users',
+        action: 'passthru',
+        provider: 'nyulibraries'
+      })
+    end
+  end
+
+  describe 'POST /users/auth/nyulibraries' do
+    subject { post('/users/auth/nyulibraries') }
+    it do
+      should route_to({
+        controller: 'users',
+        action: 'passthru',
+        provider: 'nyulibraries'
+      })
+    end
+  end
+
+  describe 'GET /users/auth/nyulibraries/callback' do
+    subject { get('/users/auth/nyulibraries/callback') }
+    it { should route_to({controller: 'users', action: 'nyulibraries'}) }
+  end
+
+  describe 'POST /users/auth/nyulibraries/callback' do
+    subject { post('/users/auth/nyulibraries/callback') }
+    it { should route_to({controller: 'users', action: 'nyulibraries'}) }
+  end
+end
+```
+
+- [ ] Create the OmniauthCallbacksController in `app/controllers/users/omniauth_callbacks_controller.rb`:
+
+```
+class Users::OmniauthCallbacksController < Devise::OmniauthCallbacksController
+  before_filter :require_valid_omniauth, only: :nyulibraries
+  def nyulibraries
+    # Find existing or initialize new user,
+    # and save new attributes each time
+    @user = find_user_with_or_without_provider.first_or_initialize(attributes_from_omniauth)
+    @user.update_attributes(attributes_from_omniauth)
+
+    if @user.persisted?
+      sign_in_and_redirect @user, event: :authentication
+      logger.info(find_message(:success, kind: "NYU Libraries"))
+    else
+      session["devise.nyulibraries_data"] = request.env["omniauth.auth"]
+      redirect_to root_path
+    end
+  end
+
+  def find_user_with_or_without_provider
+    @find_user_with_or_without_provider ||= (find_user_with_provider.present?) ? find_user_with_provider : find_user_without_provider
+  end
+
+  def find_user_with_provider
+    @find_user_with_provider ||= User.where(username: omniauth.uid, provider: omniauth.provider)
+  end
+
+  def find_user_without_provider
+    @find_user_without_provider ||= User.where(username: omniauth.uid, provider: "")
+  end
+
+  def require_valid_omniauth
+    head :bad_request unless valid_omniauth?
+  end
+
+  def valid_omniauth?
+    omniauth.present? && omniauth.provider.to_s == 'nyulibraries'
+  end
+
+  def omniauth
+    @omniauth ||= request.env["omniauth.auth"]
+  end
+
+  def omniauth_provider
+    @omniauth_provider ||= omniauth.provider
+  end
+
+  def attributes_from_omniauth
+    {
+      provider: omniauth_provider,
+      email: omniauth_email,
+      firstname: omniauth_firstname,
+      lastname: omniauth_lastname,
+      institution_code: omniauth_institution,
+      aleph_id: omniauth_aleph_id,
+      patron_status: omniauth_patron_status
+    }
+  end
+
+  def omniauth_email
+    @omniauth_email ||= omniauth.info.email
+  end
+
+  def omniauth_firstname
+    @omniauth_firstname ||= omniauth.info.first_name
+  end
+
+  def omniauth_lastname
+    @omniauth_lastname ||= omniauth.info.last_name
+  end
+
+  def omniauth_institution
+    @omniauth_institution ||= omniauth.extra.institution_code
+  end
+
+  def omniauth_identities
+    @omniauth_identities ||= omniauth.extra.identities
+  end
+
+  def omniauth_aleph_identity
+    @omniauth_aleph_identity ||= omniauth_identities.find do |omniauth_identity|
+      omniauth_identity.provider == 'aleph'
+    end
+  end
+
+  def omniauth_aleph_id
+    unless omniauth_aleph_identity.blank?
+      @omniauth_aleph_id ||= omniauth_aleph_identity.uid
+    end
+  end
+
+  def omniauth_patron_status
+    unless omniauth_aleph_identity.blank?
+      @omniauth_patron_status ||= omniauth_aleph_identity.properties.patron_status
+    end
+  end
+end
+
+```
+
+- [ ] Add `new_session_path` function to `ApplicationController`:
+
+```
+# Alias new_session_path as login_path for default devise config
+def new_session_path(scope)
+  login_path
+end
+```
+
+## Changes in testing from Authlogic to OmniAuth
+
+### TestCase
+
+#### In `test_helper.rb`
+
+Remove any references to Authlogic
+
+#### In tests
+
+Where you may have had
+
+```
+setup do
+  activate_authlogic
+  # Pretend we've already checked PDS/Shibboleth for the session
+  @controller.session[:attempted_sso] = true
+end
+```
+
+Replace with
+
+```
+include Devise::TestHelpers
+
+setup do
+  @request.env["devise.mapping"] = Devise.mappings[:user]
+end
+```
+
+And change any lines reading
+
+```
+UserSession.create(user)
+```
+
+to
+
+```
+sign_in user
+```
+
+### FactoryGirl
+
+If your old application was using FactoryGirl for factories then you may have lines in the UserFactory that look like the following, remove them:
+
+```
+password_salt { Authlogic::Random.hex_token }
+crypted_password { Authlogic::CryptoProviders::Sha512.encrypt("#{username}#{password_salt}") }
+persistence_token { Authlogic::Random.hex_token }
+```
+
+### VCR
+
+If your cassettes are not carefully curated for your app then you could easily just re-record them all.
+
+If they are not however you will need to remove the request to PDS in each of them. Remove the full request:
+
+```
+- request:
+    method: post
+    uri: https://login.library.edu/pds
+...
+  recorded_at: Thu, 04 Sep 2014 15:16:07 GMT
+```
+
+### RSpec
