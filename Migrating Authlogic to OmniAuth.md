@@ -291,6 +291,28 @@ def new_session_path(scope)
 end
 ```
 
+## Add Single Sign Out
+
+- [ ] Add `after_sign_out_path_for` to `ApplicationController`:
+
+```
+# After signing out from the local application,
+# redirect to the logout path for the Login app
+def after_sign_out_path_for(resource_or_scope)
+  if ENV['SSO_LOGOUT_URL'].present?
+    ENV['SSO_LOGOUT_URL']
+  else
+    super(resource_or_scope)
+  end
+end
+```
+
+- [ ] Change session cookie domain to `:all` in `config/initializers/session_store.rb`:
+
+```
+Rails.application.config.session_store :cookie_store, key: '_APP_NAME_session', domain: :all
+```
+
 ## Changes in testing from Authlogic to OmniAuth
 
 ### TestCase
