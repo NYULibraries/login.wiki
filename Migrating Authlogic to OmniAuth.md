@@ -372,6 +372,12 @@ def new_session_path(scope)
 end
 ```
 
+- [ ] You may have to add the following line to your `ApplicationController` if you were previously using the Authpds InstitutionHelper (assuming using `gem 'nyulibraries-assets', '~> 4.4.0'`):
+
+```
+include Nyulibraries::Assets::InstitutionsHelper
+```
+
 ## Add Single Sign Out
 
 - [ ] Add `after_sign_out_path_for` to `ApplicationController`:
@@ -394,13 +400,26 @@ end
 Rails.application.config.session_store :cookie_store, key: '_APP_NAME_session', domain: :all
 ```
 
+## Add Passive Login
+
+[See Instructions](https://github.com/NYULibraries/login/blob/development/CONTRACT.md#passive-login)
+
 ## Changes in testing from Authlogic to OmniAuth
+
+### General
+
+- References to the AuthLogic function `save_without_session_maintenance` will fail once you've removed authlogic.
 
 ### TestCase
 
 #### In `test_helper.rb`
 
-Remove any references to Authlogic
+Remove any references to Authlogic:
+
+```
+require 'authlogic'
+require 'authlogic/test_case'
+```
 
 #### In tests
 
