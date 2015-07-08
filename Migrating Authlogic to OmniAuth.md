@@ -14,7 +14,7 @@ gem 'authpds-nyu', github: 'NYULibraries/authpds-nyu', tag: 'v2.0.1'
 
 - [ ] Remove all references to UserSession in the code since Devise does not use this. Code changes may vary in each application. See section below for changes in testing.
 
-- [ ] Delete the following line from `controllers/application_controller.rb`:https://github.com/plataformatec/devise
+- [ ] Delete the following line from `controllers/application_controller.rb`:
 
 ```
 include Authpds::Controllers::AuthpdsController
