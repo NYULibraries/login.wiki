@@ -113,6 +113,99 @@ Devise.setup do |config|
 end
 ```
 
+- [ ] Add Devise columns to `User` table: `rails g migration AddDeviseToUsers`
+
+```
+class AddDeviseToUsers < ActiveRecord::Migration
+  def self.up
+    change_table(:users) do |t|
+      ## Trackable
+      t.integer  :sign_in_count, :default => 0, :null => false
+      t.datetime :current_sign_in_at
+      t.datetime :last_sign_in_at
+      t.string   :current_sign_in_ip
+      t.string   :last_sign_in_ip
+    end
+  end
+
+  def self.down
+    remove_column :users, :sign_in_count
+    remove_column :users, :current_sign_in_at
+    remove_column :users, :last_sign_in_at
+    remove_column :users, :current_sign_in_ip
+    remove_column :users, :last_sign_in_ip
+  end
+end
+```
+
+- [ ] Add new user fields to `User` table: `rails g migration AddLoginFieldsToUsers`
+
+```
+class AddLoginFieldsToUsers < ActiveRecord::Migration
+  def up
+    add_column :users, :provider, :string, null: false, default: ""
+    add_column :users, :aleph_id, :string
+    add_column :users, :institution_code, :string
+    add_column :users, :patron_status, :string
+  end
+
+  def down
+    remove_column :users, :provider
+    remove_column :users, :aleph_id
+    remove_column :users, :institution_code
+    remove_column :users, :patron_status
+  end
+end
+```
+
+- [ ] Add index to `User` table: `rails g migration AddUsernameProviderIndexToUsers`
+
+```
+class AddUsernameProviderIndexToUsers < ActiveRecord::Migration
+  def up
+    add_index :users, [:username, :provider], unique: true
+  end
+
+  def down
+    remove_index :users, [:username, :provider]
+  end
+end
+```
+
+- [ ] Populate new user fields from `user_attributes`: `rails g migration PopulateUserFieldsFromUserAttributes`
+
+```
+class PopulateUserFieldsFromUserAttributes < ActiveRecord::Migration
+  def up
+    say_with_time "Migrating User Attributes" do
+      User.class_eval { serialize :user_attributes }
+      User.all.each do |user|
+        user.update_attribute :aleph_id, user.user_attributes[:nyuidn]
+        user.update_attribute :status, user.user_attributes[:bor_status]
+        user.update_attribute :institution_code, user.user_attributes[:primary_institution]
+      end
+    end
+  end
+
+  def down
+  end
+end
+```
+
+- [ ] Remove `user_attributes` from `User` table: `rails g migration RemoveUserAttributesFromUsers`
+
+```
+class RemoveUserAttributesFromUsers < ActiveRecord::Migration
+  def up
+    remove_column :users, :user_attributes
+  end
+
+  def down
+    add_column :users, :user_attributes, :text
+  end
+end
+```
+
 - [ ] Add Devise to the `User` model:
 
 ```
@@ -134,19 +227,6 @@ end
 ```
 require 'rails_helper'
 describe 'routes for users' do
-  describe 'GET /users' do
-    let(:user) { create(:user) }
-    subject { get("/users/#{user.provider}/#{user.id}") }
-    it do
-      should route_to({
-        controller: 'users',
-        action: 'show',
-        provider: "#{user.provider}",
-        id: "#{user.id}"
-      })
-    end
-  end
-
   describe 'GET /users/auth/nyulibraries' do
     subject { get('/users/auth/nyulibraries') }
     it do
