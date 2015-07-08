@@ -8,12 +8,6 @@ Follow the steps below to migrate old applications using [AuthLogic](https://git
 gem 'authpds-nyu', github: 'NYULibraries/authpds-nyu', tag: 'v2.0.1'
 ```
 
-- [ ] Delete the `UserSession` model
-
-- [ ] Delete the `UserSessionsController` controller
-
-- [ ] Remove all references to UserSession in the code since Devise does not use this. Code changes may vary in each application. See section below for changes in testing.
-
 - [ ] Delete the following line from `controllers/application_controller.rb`:
 
 ```
@@ -25,6 +19,12 @@ include Authpds::Controllers::AuthpdsController
 ```
 include Authpds::Helpers::Institution::UrlHelper
 ```
+
+- [ ] Delete the `UserSession` model
+
+- [ ] Delete the `UserSessionsController` controller
+
+- [ ] Remove all references to UserSession in the code since Devise does not use this. Code changes may vary in each application. See section below for changes in testing.
 
 - [ ] Remove `acts_as_authentic` from `User` model
 
@@ -48,7 +48,6 @@ get 'login' => 'user_sessions#new', as: :login
 get 'logout' => 'user_sessions#destroy', as: :logout
 get 'validate' => 'user_sessions#validate', as: :validate
 
-# Probably should remove this in a future iteration
 resources :user_sessions
 ```
 
@@ -180,9 +179,11 @@ class PopulateUserFieldsFromUserAttributes < ActiveRecord::Migration
     say_with_time "Migrating User Attributes" do
       User.class_eval { serialize :user_attributes }
       User.all.each do |user|
-        user.update_attribute :aleph_id, user.user_attributes[:nyuidn]
-        user.update_attribute :status, user.user_attributes[:bor_status]
-        user.update_attribute :institution_code, user.user_attributes[:primary_institution]
+        unless user.user_attributes.blank?
+          user.update_attribute :aleph_id, user.user_attributes[:nyuidn]
+          user.update_attribute :status, user.user_attributes[:bor_status]
+          user.update_attribute :institution_code, user.user_attributes[:primary_institution]
+        end
       end
     end
   end
@@ -222,7 +223,7 @@ devise_scope :user do
 end
 ```
 
-- [ ] Along with specs:
+- [ ] Along with specs to `spec/routing/user_routing_spec.rb`:
 
 ```
 require 'rails_helper'
@@ -231,7 +232,7 @@ describe 'routes for users' do
     subject { get('/users/auth/nyulibraries') }
     it do
       should route_to({
-        controller: 'users',
+        controller: 'users/omniauth_callbacks',
         action: 'passthru',
         provider: 'nyulibraries'
       })
@@ -242,7 +243,7 @@ describe 'routes for users' do
     subject { post('/users/auth/nyulibraries') }
     it do
       should route_to({
-        controller: 'users',
+        controller: 'users/omniauth_callbacks',
         action: 'passthru',
         provider: 'nyulibraries'
       })
@@ -251,12 +252,12 @@ describe 'routes for users' do
 
   describe 'GET /users/auth/nyulibraries/callback' do
     subject { get('/users/auth/nyulibraries/callback') }
-    it { should route_to({controller: 'users', action: 'nyulibraries'}) }
+    it { should route_to({controller: 'users/omniauth_callbacks', action: 'nyulibraries'}) }
   end
 
   describe 'POST /users/auth/nyulibraries/callback' do
     subject { post('/users/auth/nyulibraries/callback') }
-    it { should route_to({controller: 'users', action: 'nyulibraries'}) }
+    it { should route_to({controller: 'users/omniauth_callbacks', action: 'nyulibraries'}) }
   end
 end
 ```
