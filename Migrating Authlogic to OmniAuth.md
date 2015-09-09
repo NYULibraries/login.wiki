@@ -87,10 +87,10 @@ end
 
 ## Add Devise and OmniAuth
 
-- [ ] Add to Gemfile:
+- [ ] Add to Gemfile (check for the most recent tag and devise version at the time of your install):
 
 ```
-gem 'omniauth-nyulibraries', github: 'NYULibraries/omniauth-nyulibraries',  tag: 'v1.1.2'
+gem 'omniauth-nyulibraries', github: 'NYULibraries/omniauth-nyulibraries',  tag: 'v2.0.0'
 gem 'devise', '~> 3.4.1'
 ```
 
@@ -98,7 +98,7 @@ gem 'devise', '~> 3.4.1'
 
 ```
 Devise.setup do |config|
-  config.mailer_sender = 'no-reply@library.nyu.edu'
+  config.mailer_sender = 'lib-no-reply@nyu.edu'
   require 'devise/orm/active_record'
   config.secret_key = ENV['SECRET_TOKEN']
   config.strip_whitespace_keys = [ :email ]
@@ -386,19 +386,36 @@ include Nyulibraries::Assets::InstitutionsHelper
 # After signing out from the local application,
 # redirect to the logout path for the Login app
 def after_sign_out_path_for(resource_or_scope)
-  if ENV['SSO_LOGOUT_URL'].present?
-    ENV['SSO_LOGOUT_URL']
+  if logout_path.present?
+    logout_path
   else
     super(resource_or_scope)
   end
 end
+
+def logout_path
+  if ENV['LOGIN_URL'].present? && ENV['SSO_LOGOUT_PATH'].present?
+    "#{ENV['LOGIN_URL']}#{ENV['SSO_LOGOUT_PATH']}"
+  end
+end
+private :logout_path
 ```
 
-- [ ] Change session cookie domain to `:all` in `config/initializers/session_store.rb`:
+This assumes you've set `SSO_LOGOUT_PATH` and that you have a universal `LOGIN_URL` set so that at potential logout url would be `https://login.library.nyu.edu/logout`
+
+- [ ] Change session cookie domain to `.library.nyu.edu` in `config/initializers/session_store.rb`:
 
 ```
-Rails.application.config.session_store :cookie_store, key: '_APP_NAME_session', domain: :all
+Rails.application.config.session_store :cookie_store, key: '_APP_NAME_session', domain: '.library.nyu.edu' unless Rails.env.test?
 ```
+
+Or if you have the environment variable `COOKIE_DOMAIN` set:
+
+```
+Rails.application.config.session_store :cookie_store, key: '_APP_NAME_session', domain: ENV['LOGIN_COOKIE_DOMAIN'] unless Rails.env.test?
+```
+
+Adding the `unless Rails.env.test?` stops cucumber from freaking out about cross-site forgery when trying to create cookies from `.library.nyu.edu` being accessed from localhost.
 
 ## Add Passive Login
 
