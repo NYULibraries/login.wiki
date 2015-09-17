@@ -219,7 +219,7 @@ devise :omniauthable, omniauth_providers: [:nyulibraries]
 devise_for :users, controllers: { omniauth_callbacks: 'users/omniauth_callbacks' }
 devise_scope :user do
   get 'logout', to: 'devise/sessions#destroy', as: :logout
-  get 'login', to: redirect("#{Rails.application.config.relative_url_root}/users/auth/nyulibraries"), as: :login
+  get 'login', to: redirect { |params, request| "#{Rails.application.config.relative_url_root}/users/auth/nyulibraries?#{request.query_string}" }, as: :login
 end
 ```
 
@@ -369,6 +369,14 @@ end
 # Alias new_session_path as login_path for default devise config
 def new_session_path(scope)
   login_path
+end
+```
+
+- [ ] Add `after_sign_in_path_for` to `ApplicationController` to redirect to the last active location in the client application:
+
+```
+def after_sign_in_path_for(resource)
+  request.env['omniauth.origin'] || stored_location_for(resource) || root_path
 end
 ```
 
