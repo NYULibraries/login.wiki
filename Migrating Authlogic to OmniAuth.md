@@ -381,7 +381,7 @@ Adding the `unless Rails.env.test?` stops cucumber from freaking out about cross
 
 [See Instructions](https://github.com/NYULibraries/login/blob/development/CONTRACT.md#passive-login)
 
-## Deleting Old Database fields
+## Retiring Authlogic User Fields
 
 Once we are sure that the changes work with the new codebase we are free to delete the old retired authlogic user fields:
 
