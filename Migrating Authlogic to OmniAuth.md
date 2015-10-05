@@ -51,40 +51,6 @@ get 'validate' => 'user_sessions#validate', as: :validate
 resources :user_sessions
 ```
 
-- [ ] `rails g migration RemoveAuthlogicFieldsFromUsers`:
-
-```
-class RemoveAuthpdsFieldsFromUsers < ActiveRecord::Migration
-  def up
-    remove_column :users, :mobile_phone if column_exists? :users, :mobile_phone
-    remove_column :users, :crypted_password if column_exists? :users, :crypted_password
-    remove_column :users, :password_salt if column_exists? :users, :password_salt
-    remove_column :users, :session_id if column_exists? :users, :session_id
-    remove_column :users, :persistence_token if column_exists? :users, :persistence_token
-    remove_column :users, :login_count if column_exists? :users, :login_count
-    remove_column :users, :last_request_at if column_exists? :users, :last_request_at
-    remove_column :users, :current_login_at if column_exists? :users, :current_login_at
-    remove_column :users, :last_login_at if column_exists? :users, :last_login_at
-    remove_column :users, :last_login_ip if column_exists? :users, :last_login_ip
-    remove_column :users, :current_login_ip if column_exists? :users, :current_login_ip
-  end
-
-  def down
-    add_column :users, :mobile_phone, :string unless column_exists? :users, :mobile_phone, :string
-    add_column :users, :crypted_password, :string unless column_exists? :users, :crypted_password, :string
-    add_column :users, :password_salt, :string unless column_exists? :users, :password_salt, :string
-    add_column :users, :session_id, :string unless column_exists? :users, :session_id, :string
-    add_column :users, :persistence_token, :string unless column_exists? :users, :persistence_token, :string
-    add_column :users, :login_count, :integer unless column_exists? :users, :login_count, :integer
-    add_column :users, :last_request_at, :string unless column_exists? :users, :last_request_at, :string
-    add_column :users, :current_login_at, :string unless column_exists? :users, :current_login_at, :string
-    add_column :users, :last_login_at, :string unless column_exists? :users, :last_login_at, :string
-    add_column :users, :last_login_ip, :string unless column_exists? :users, :last_login_ip, :string
-    add_column :users, :current_login_ip, :string unless column_exists? :users, :current_login_ip, :string
-  end
-end
-```
-
 ## Add Devise and OmniAuth
 
 - [ ] Add to Gemfile (check for the most recent tag and devise version at the time of your install):
@@ -171,7 +137,7 @@ class AddUsernameProviderIndexToUsers < ActiveRecord::Migration
 end
 ```
 
-- [ ] Populate new user fields from `user_attributes`: `rails g migration PopulateUserFieldsFromUserAttributes`
+- [ ] Populate new user fields from `user_attributes`: `rails g migration PopulateUserFieldsFromUserAttributes` (add some catch all `rescue ''` statements since we don't care if there are existing data errors, this data population is just a convenience for speed, these fields will be populated when user logs in for the first time)
 
 ```
 class PopulateUserFieldsFromUserAttributes < ActiveRecord::Migration
@@ -180,29 +146,15 @@ class PopulateUserFieldsFromUserAttributes < ActiveRecord::Migration
       User.class_eval { serialize :user_attributes }
       User.all.each do |user|
         unless user.user_attributes.blank?
-          user.update_attribute :aleph_id, user.user_attributes[:nyuidn]
-          user.update_attribute :patron_status, user.user_attributes[:bor_status]
-          user.update_attribute :institution_code, user.user_attributes[:primary_institution]
+          user.update_attribute :aleph_id, user.user_attributes[:nyuidn] rescue ''
+          user.update_attribute :patron_status, user.user_attributes[:bor_status] rescue ''
+          user.update_attribute :institution_code, user.user_attributes[:primary_institution] rescue ''
         end
       end
     end
   end
 
   def down
-  end
-end
-```
-
-- [ ] Remove `user_attributes` from `User` table: `rails g migration RemoveUserAttributesFromUsers`
-
-```
-class RemoveUserAttributesFromUsers < ActiveRecord::Migration
-  def up
-    remove_column :users, :user_attributes
-  end
-
-  def down
-    add_column :users, :user_attributes, :text
   end
 end
 ```
@@ -428,6 +380,58 @@ Adding the `unless Rails.env.test?` stops cucumber from freaking out about cross
 ## Add Passive Login
 
 [See Instructions](https://github.com/NYULibraries/login/blob/development/CONTRACT.md#passive-login)
+
+## Deleting Old Database fields
+
+Once we are sure that the changes work with the new codebase we are free to delete the old retired authlogic user fields:
+
+- [ ] `rails g migration RemoveAuthlogicFieldsFromUsers`:
+
+```
+class RemoveAuthpdsFieldsFromUsers < ActiveRecord::Migration
+  def up
+    remove_column :users, :mobile_phone if column_exists? :users, :mobile_phone
+    remove_column :users, :crypted_password if column_exists? :users, :crypted_password
+    remove_column :users, :password_salt if column_exists? :users, :password_salt
+    remove_column :users, :session_id if column_exists? :users, :session_id
+    remove_column :users, :persistence_token if column_exists? :users, :persistence_token
+    remove_column :users, :login_count if column_exists? :users, :login_count
+    remove_column :users, :last_request_at if column_exists? :users, :last_request_at
+    remove_column :users, :current_login_at if column_exists? :users, :current_login_at
+    remove_column :users, :last_login_at if column_exists? :users, :last_login_at
+    remove_column :users, :last_login_ip if column_exists? :users, :last_login_ip
+    remove_column :users, :current_login_ip if column_exists? :users, :current_login_ip
+  end
+
+  def down
+    add_column :users, :mobile_phone, :string unless column_exists? :users, :mobile_phone, :string
+    add_column :users, :crypted_password, :string unless column_exists? :users, :crypted_password, :string
+    add_column :users, :password_salt, :string unless column_exists? :users, :password_salt, :string
+    add_column :users, :session_id, :string unless column_exists? :users, :session_id, :string
+    add_column :users, :persistence_token, :string unless column_exists? :users, :persistence_token, :string
+    add_column :users, :login_count, :integer unless column_exists? :users, :login_count, :integer
+    add_column :users, :last_request_at, :string unless column_exists? :users, :last_request_at, :string
+    add_column :users, :current_login_at, :string unless column_exists? :users, :current_login_at, :string
+    add_column :users, :last_login_at, :string unless column_exists? :users, :last_login_at, :string
+    add_column :users, :last_login_ip, :string unless column_exists? :users, :last_login_ip, :string
+    add_column :users, :current_login_ip, :string unless column_exists? :users, :current_login_ip, :string
+  end
+end
+```
+
+- [ ] Remove `user_attributes` from `User` table: `rails g migration RemoveUserAttributesFromUsers`
+
+```
+class RemoveUserAttributesFromUsers < ActiveRecord::Migration
+  def up
+    remove_column :users, :user_attributes
+  end
+
+  def down
+    add_column :users, :user_attributes, :text
+  end
+end
+```
 
 ## Changes in testing from Authlogic to OmniAuth
 
