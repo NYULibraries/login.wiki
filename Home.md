@@ -4,4 +4,8 @@
 
 ## Are you actively developing Login?
 
-## Contributing
+For more, check out our [Roadmap](Roadmap) wiki page.
+
+## Can I help?
+
+Of course you can! Check out our [Contributing](Contributing) wiki page.

@@ -15,7 +15,7 @@ For testing Ruby and Rails code, we use [RSpec](https://www.relishapp.com/rspec/
 For deterministic HTTP testing we use [VCR](/vcr/vcr).
 
 ## Environments
-Check out the various [environments](wiki/Environments) available.
+Check out the various [environments](/NYULibraries/login/wiki/Environments) available.
 
 ## Jenkins
 We use Jenkins and capistrano to deploy our code, so once your pull request has been merged, the changes will be
